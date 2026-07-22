@@ -1,0 +1,679 @@
+-- Module script code:
+
+--[[---------------------------------]]
+--[[         Configurations          ]]
+--[[---------------------------------]]
+
+local volumeLimit = 100 -- preferably keep at 100. Max possible value is 1000
+
+--[[---------------------------------]]
+--[[           Constants             ]]
+--[[---------------------------------]]
+
+local DefaultSettings = {
+	Shadows = true,
+	SeeOthersFruits = true,
+	VFX = true,
+	Music = true,
+	Volume = 50,
+	PerformanceMode = "High",
+	RedeemedCodes = {}
+}
+
+local currentframeId = 1
+local areSettingsOpen = false
+
+local red = Color3.fromRGB(255, 0, 0)
+local green = Color3.fromRGB(0, 255, 0)
+
+--[[---------------------------------]]
+--[[         Set variables           ]] -- Used to improve script performance
+--[[---------------------------------]]
+
+local settingsPrefix = "settings_" -- *tostring(userId)*
+local on = "ON"
+local off = "OFF"
+local low = "Low"
+local blankstring = ""
+local number = "number"
+local medium = "Medium"
+local high = "High"
+local particleEmitter = "ParticleEmitter"
+local basepart = "BasePart"
+local sound = "Sound"
+local plastic = "Plastic"
+local universal = "Universal"
+local normalsky = "Normal Sky"
+local redeemed = "redeemed"
+local performance = "Performance"
+
+local musicontoggledmessage = "Music toggled!"
+local vfxtoggledmessage = "VFX toggled!"
+local shadowstoggledmessage = "Shadows toggled!"
+local updatedmusicvolumemessage = "Music volume updated!"
+
+local codeinvalidmessage = "Code invalid!"
+local coderedeemedmessage = "Code redeemed successfully!"
+local codealreadyredeemedmessage = "Code already redeemed!"
+local invalidvolumeinputmessage = "Volume input is not a valid number!"
+local volumeinputhigherthanlimitmessage = "Volume input is higher than the set limit! (" .. tostring(volumeLimit) .. ")"
+
+local lowperformancemodeactivatedmessage = "Low Performance mode activated!"
+local mediumperformancemodeactivatedmessage = "Medium Performance mode activated!"
+local highperformancemodeactivatedmessage = "High Performance mode activated!"
+
+local lowperformancemodealreadyactive = "Low performance mode is already active!"
+local mediumperformancemodealreadyactive = "Medium performance mode is already active!"
+local highperformancemodealreadyactive = "High performance mode is already active!"
+
+--[[---------------------------------------------------------]]
+--[[                        Services                         ]]
+--[[---------------------------------------------------------]]
+
+local wokspace = game:GetService("Workspace")
+local players = game:GetService("Players")
+local replicatedstorage = game:GetService("ReplicatedStorage")
+local soundservice = game:GetService("SoundService")
+local materialservice = game:GetService("MaterialService")
+local lighting = game:GetService("Lighting")
+
+--[[---------------------------------------------------------]]
+--[[                        Variables                        ]]
+--[[---------------------------------------------------------]]
+
+local player = players.LocalPlayer
+local playergui = player:WaitForChild("PlayerGui")
+
+local blur = lighting:WaitForChild("Blur")
+local colorcorrection = lighting:WaitForChild("ColorCorrection")
+
+local remotes = replicatedstorage:WaitForChild("Remotes")
+local bindables = replicatedstorage:WaitForChild("Bindables")
+local skymodels = replicatedstorage:WaitForChild("SkyModels")
+
+local settingsFolder = remotes:WaitForChild("Settings")
+
+local allassetsloaded = bindables:WaitForChild("AllAssetsLoaded")
+local requestplayersettings = settingsFolder:WaitForChild("RequestPlayerSettings")
+local updateplayersettings = settingsFolder:WaitForChild("UpdatePlayerSettings")
+local codeinserted = settingsFolder:WaitForChild("CodeInserted")
+
+local hud = playergui:WaitForChild("HUD")
+local settingsmainframe = hud:WaitForChild("SettingsMainFrame")
+
+local firstframe = settingsmainframe:WaitForChild("FirstFrame")
+local secondframe = settingsmainframe:WaitForChild("SecondFrame")
+
+local Opensettings: ImageButton = hud:WaitForChild("Settings")
+
+local firstframeInteractionUI = firstframe:WaitForChild("InteractionUI")
+local secondframeInteractionUI = secondframe:WaitForChild("InteractionUI")
+
+local seeothersfruits: TextButton = firstframeInteractionUI:WaitForChild("SeeOthersFruits")
+local shadows: TextButton = firstframeInteractionUI:WaitForChild("Shadows")
+local vfx: TextButton = firstframeInteractionUI:WaitForChild("VFX")
+local music: TextButton = firstframeInteractionUI:WaitForChild("Music")
+local volume = firstframeInteractionUI:WaitForChild("Volume")
+local code:TextBox = secondframeInteractionUI:WaitForChild("Codes")
+
+local nextframebuttons = {
+	firstframeInteractionUI:WaitForChild("NextFrame"),
+	secondframeInteractionUI:WaitForChild("NextFrame")
+}
+
+local previousframebuttons = {
+	secondframeInteractionUI:WaitForChild("PreviousFrame")
+}
+
+local performanceModes = {
+	High = secondframeInteractionUI:WaitForChild("PerformanceHigh"),
+	Medium = secondframeInteractionUI:WaitForChild("PerformanceMedium"),
+	Low = secondframeInteractionUI:WaitForChild("PerformanceLow")
+}
+
+--[[-------------------------------------]]
+--[[             Functions               ]]
+--[[-------------------------------------]]
+
+--[[--------------------]]
+--[[      Auxiliary     ]]
+--[[--------------------]]
+
+local function getplayersettings()
+	local Settings = requestplayersettings:InvokeServer()
+	print(Settings)
+
+	if Settings == nil then
+		warn("Something went wrong. Settings for " .. player.Name .. " returned nil.")
+	end
+
+	return Settings
+end
+
+--[[---------------------]]
+--[[   Actual functions  ]]
+--[[---------------------]]
+
+local function lowPerformanceactivated()
+	local Settings = getplayersettings()
+
+	local currentperformancemode = Settings.PerformanceMode
+	if currentperformancemode == low then
+		warn(lowperformancemodealreadyactive)
+		return end
+
+	print(lowperformancemodeactivatedmessage)
+	for _, instance in wokspace:GetDescendants() do 
+		if instance:IsA(basepart) then
+			instance.MaterialVariant = plastic
+		elseif	instance:IsA(particleEmitter) then
+			instance.Enabled = false
+		end
+	end
+
+	blur.Enabled = false
+	colorcorrection.Enabled = false
+
+	local skyModel = lighting:FindFirstChild(normalsky)
+	if skyModel ~= nil then
+		skyModel.Parent = skymodels
+	end	
+
+	lighting.EnvironmentDiffuseScale = 0
+	lighting.EnvironmentSpecularScale = 0
+
+	Settings.VFX = false
+	vfx.BackgroundColor3 = red
+	vfx.Text = off
+	updateplayersettings:FireServer(Settings)
+end
+
+local function mediumPerformanceactivated()
+	local Settings = getplayersettings()
+
+	local currentperformancemode = Settings.PerformanceMode
+	if currentperformancemode == medium then
+		warn(mediumperformancemodealreadyactive)
+		return end
+
+	print(mediumperformancemodeactivatedmessage)
+	for _, part in wokspace:GetDescendants() do
+		if part:IsA(basepart) then
+			part.MaterialVariant = plastic
+		elseif part:IsA(particleEmitter) then
+			part.Enabled = false
+		end
+	end
+
+	local skyModel = lighting:FindFirstChild(normalsky)
+	if skyModel == nil then
+		skyModel = skymodels:FindFirstChild(normalsky)
+		skyModel.Parent = lighting
+	end
+	blur.Enabled = false
+	colorcorrection.Enabled = false
+
+	lighting.EnvironmentDiffuseScale = 1
+	lighting.EnvironmentSpecularScale = 1
+
+	Settings.VFX = false
+	vfx.BackgroundColor3 = red
+	vfx.Text = off
+	updateplayersettings:FireServer(Settings)
+end
+
+local function highPerformanceactivated()
+	local Settings = getplayersettings()
+
+	local currentperformancemode = Settings.PerformanceMode
+	if currentperformancemode == high then
+		warn(highperformancemodealreadyactive)
+		return end
+
+	print(highperformancemodeactivatedmessage)
+	for _, part in wokspace:GetDescendants() do 
+		if part:IsA(basepart) then
+			part.MaterialVariant = universal
+		elseif part:IsA(particleEmitter) then
+			part.Enabled = true
+		end
+	end
+	local skyModel = lighting:FindFirstChild(normalsky)
+	if skyModel == nil then
+		skyModel = skymodels:FindFirstChild(normalsky)
+		skyModel.Parent = lighting
+	end
+	blur.Enabled = true
+	colorcorrection.Enabled = true
+	lighting.EnvironmentDiffuseScale = 1
+	lighting.EnvironmentSpecularScale = 1
+
+	Settings.VFX = true
+	vfx.BackgroundColor3 = green
+	vfx.Text = on
+	updateplayersettings:FireServer(Settings)
+end
+
+local function switchtonextframe()
+	if currentframeId == 1 then
+		firstframe.Visible = false
+		secondframe.Visible = true
+		currentframeId = 2
+	elseif currentframeId == 2 then
+	end
+end 
+
+local function switchtopreviousframe()
+	if currentframeId == 1 then
+	elseif currentframeId == 2 then
+		secondframe.Visible = false
+		firstframe.Visible = true
+		currentframeId = 1
+	end
+end 
+
+local function vfxToggled()
+	local Settings = getplayersettings()
+
+	local workspaceparts = wokspace:GetDescendants()
+
+	local vfxenabled = Settings.VFX
+
+	if vfxenabled then
+		vfx.BackgroundColor3 = red
+		vfx.Text = off
+		for _, instance in workspaceparts do 
+			if instance:IsA(particleEmitter) then
+				instance.Enabled = false
+			end
+		end
+	elseif not vfxenabled then
+		vfx.BackgroundColor3 = green
+		vfx.Text = on
+		for _, instance in workspaceparts do 
+			if instance:IsA(particleEmitter) then
+				instance.Enabled = true
+			end
+		end
+	end	
+
+	Settings.VFX = not vfxenabled
+	updateplayersettings:FireServer(Settings)
+	print(vfxtoggledmessage)
+end 
+
+local function shadowsToggled()
+	local Settings = getplayersettings()
+
+	local parts = wokspace:GetDescendants()
+	local Shadows = Settings.Shadows
+
+	for _, part in parts do 
+		if part:IsA(basepart) then
+			part.CastShadow = not Shadows
+		end
+	end
+
+	if Shadows then
+		shadows.BackgroundColor3 = red
+		shadows.Text = off
+		lighting.GlobalShadows = false
+	else
+		shadows.BackgroundColor3 = green
+		shadows.Text = on
+		lighting.GlobalShadows = true
+	end
+
+	Settings.Shadows = not Shadows
+	print(shadowstoggledmessage)
+	updateplayersettings:FireServer(Settings)
+end 
+
+local function setglobalsoundvolume(enterpressed, _)
+	local Settings = getplayersettings()
+
+	if not enterpressed then return end
+
+	local value = tonumber(volume.Text)
+	volume.Text = blankstring
+	
+	if typeof(value) ~= number then 
+		warn(invalidvolumeinputmessage)
+		return 
+	elseif value > volumeLimit then
+		warn(volumeinputhigherthanlimitmessage)	
+		return
+	end
+
+	local sounds = soundservice:GetDescendants()
+
+	for _, Sound in sounds do 
+		if Sound:IsA(sound) then 
+			Sound.Volume = value/100
+		end
+	end
+
+	music.BackgroundColor3 = green
+	music.Text = on
+
+	Settings.Volume = value
+	volume.PlaceholderText = tostring(value)
+	updateplayersettings:FireServer(Settings)
+	print(updatedmusicvolumemessage)
+end 
+
+local function settingsToggled(_, _)
+	areSettingsOpen = not areSettingsOpen
+	settingsmainframe.Visible = areSettingsOpen
+	if areSettingsOpen then
+		print("Settings opened!")
+	elseif not areSettingsOpen then
+		print("Settings closed!")
+	end
+end 
+
+local function codeinsertedhandler(enterpressed, _)
+	if not enterpressed then return end
+
+	local Settings = getplayersettings()
+	
+	local codeInserted = code.Text
+	local iscodevalid, coderewards = codeinserted:InvokeServer(codeInserted)
+
+	if iscodevalid then
+		if coderewards == redeemed then
+			warn(codealreadyredeemedmessage)
+		else
+			print(coderedeemedmessage)
+			Settings.RedeemedCodes[codeInserted] = codeInserted
+		end
+	else
+		warn(codeinvalidmessage)
+	end
+end 
+
+local function togglemusicenabled()
+	local Settings = getplayersettings()
+
+	local AresoundsOn = Settings.Music
+	local newsoundvolume
+
+	if AresoundsOn then
+		music.BackgroundColor3 = red
+		music.Text = off
+
+		newsoundvolume = 0
+	else
+		music.BackgroundColor3 = green
+		music.Text = on
+
+		newsoundvolume = Settings.Volume/100
+	end
+
+	for _, sounds in soundservice:GetDescendants() do
+		if sounds:IsA(sound) then
+			sounds.Volume = newsoundvolume
+		end	
+	end
+
+	Settings.Music = not AresoundsOn
+	updateplayersettings:FireServer(Settings)
+	print(musicontoggledmessage)
+end 
+
+local function performancemodechanged(button)
+	local Settings = getplayersettings()
+
+	for _, Button in performanceModes do 
+		Button.BackgroundColor3 = red
+	end
+
+	button.BackgroundColor3 = green
+
+	local performanceLevel = string.gsub(button.Name, performance, blankstring)
+	Settings.PerformanceMode = performanceLevel
+	if performanceLevel == high then
+		highPerformanceactivated()
+	elseif performanceLevel == medium then
+		mediumPerformanceactivated()
+	elseif performanceLevel == low then
+		lowPerformanceactivated()
+	end
+	updateplayersettings:FireServer(Settings)
+end
+
+local function configureplayersettings(_)
+	local currentVolume
+
+	local playerSettings = getplayersettings()
+
+	local Volume = playerSettings.Volume
+	local musicOn = playerSettings.Music
+	local performanceMode = playerSettings.PerformanceMode
+
+	if performanceMode == high then
+		highPerformanceactivated()
+	elseif performanceMode == medium then
+		mediumPerformanceactivated()
+	elseif performanceMode == low then
+		lowPerformanceactivated()
+	end	
+
+	if musicOn == true then
+		currentVolume = Volume
+	elseif musicOn == false then
+		currentVolume = 0
+	end
+	print(currentVolume)
+	volume.PlaceholderText = tostring(currentVolume)
+	
+	for _, sounds in soundservice:GetDescendants() do 
+		if sounds:IsA(sound) then
+			sounds.Volume = currentVolume
+		end
+	end
+	print("Player settings updated! ", playerSettings)
+end
+
+--[[-----------------------------------------]]
+--[[           Event connections             ]]
+--[[-----------------------------------------]]
+
+shadows.Activated:Connect(shadowsToggled)
+
+Opensettings.Activated:Connect(settingsToggled)
+
+music.Activated:Connect(togglemusicenabled)
+
+vfx.Activated:Connect(vfxToggled)
+
+code.FocusLost:Connect(codeinsertedhandler)
+
+volume.FocusLost:Connect(setglobalsoundvolume)
+
+--[[----------------------------]]
+--[[     Extra connections      ]]
+--[[----------------------------]]
+
+for _, button in previousframebuttons do 
+	button.Activated:Connect(switchtopreviousframe)
+end
+
+for _, button in nextframebuttons do 
+	button.Activated:Connect(switchtonextframe)
+end
+
+for _, button in performanceModes do 
+	button.Activated:Connect(function()
+		performancemodechanged(button)
+	end)
+end
+
+wokspace.DescendantAdded:Connect(function(instance)
+	if instance:IsA(particleEmitter) then
+		local VFX = getplayersettings().VFX
+
+		instance.Enabled = VFX
+	end
+end)
+
+allassetsloaded.Event:Connect(configureplayersettings)
+
+local module = {}
+
+return module
+
+-- Server script code:
+
+local currentPlayerSettings = {}
+local currentSavingPlayers = {}
+
+local DefaultSettings = {
+	Shadows = true,
+	SeeOthersFruits = true,
+	VFX = true,
+	Music = true,
+	Volume = 50,
+	PerformanceMode = "High",
+	RedeemedCodes = {}
+}
+
+local currentcodes = {
+	tester = {
+		Money = 1e6,
+		LuckBoost = 5,
+		FruitfallSpeed = 2
+	}
+}
+
+local playerDataStoreName = "PlayerDataV4"
+local playerSettingsDataStoreName = "PlayerSettings"
+local async_prefix = "settings_"
+local leaving_prefix = "id_"
+
+local players           = game:GetService("Players")
+local datastoreservice  = game:GetService("DataStoreService")
+local replicatedstorage = game:GetService("ReplicatedStorage")
+
+--local playerDataStore = datastoreservice:GetDataStore(playerDataStoreName)
+local playerSettings = datastoreservice:GetDataStore(playerSettingsDataStoreName)
+
+local remotes = replicatedstorage:FindFirstChild("Remotes")
+local settingsFolder = remotes:FindFirstChild("Settings")
+
+local updateplayersettings = settingsFolder:FindFirstChild("UpdatePlayerSettings")
+local requestplayersettings = settingsFolder:FindFirstChild("RequestPlayerSettings")
+local codeinserted = settingsFolder:FindFirstChild("CodeInserted")
+
+local function getplayersettings(player:Player)
+	local playerId = player.UserId
+	local async_key = async_prefix .. tostring(playerId)
+	
+	local playerSettings = currentPlayerSettings[async_key]
+	if playerSettings == nil then
+		warn(player.Name .. "'s settings are nil. Something went wrong...")
+		return nil
+	elseif playerSettings ~= nil then
+		print(player.Name .. "'s settings async has been successfully retrieved!")
+		return playerSettings
+	end
+end
+
+local function codeinsertedhandler(player:Player, code:string)
+	local redeemedcode = currentcodes[code]
+	local playersettings = getplayersettings(player)
+	if redeemedcode ~= nil and playersettings.RedeemedCodes[code] == nil then
+		playersettings.RedeemedCodes[code] = code
+		return true, currentcodes[code]
+	elseif redeemedcode ~= nil and playersettings.RedeemedCodes[code] ~= nil then
+		return true, "redeemed"
+	end
+	return false, nil
+end
+
+local function setplayersettings(player:Player, newsettings: {})
+	local playerId = player.UserId
+	local async_key = async_prefix .. tostring(playerId)
+	
+	currentPlayerSettings[async_key] = newsettings
+	print("New settings for " .. player.Name .. ":", newsettings)
+end
+
+local function playeraddedhandler(player:Player, _)
+	local playerId = player.UserId
+	local async_key = async_prefix .. tostring(playerId)
+	
+	local s, r = pcall(function()
+		return playerSettings:GetAsync(async_key)
+	end)
+	if s then
+		if r ~= nil then
+			print(player.Name .. "'s settings async has been successfully retrieved!")
+			currentPlayerSettings[async_key] = r
+		elseif r == nil then
+			print(player.Name .. " is joining for the first time. Settings were set to default!")
+			currentPlayerSettings[async_key] = DefaultSettings
+		end
+	elseif not s then
+		warn(player.Name .. "'s settings async were not successful to retrieve. Setting them to default value.")
+		currentPlayerSettings[async_key] = DefaultSettings
+	end
+end
+
+local function playerlefthandler(player:Player)
+	local playerId = player.UserId
+	
+	local async_key = async_prefix .. tostring(playerId)
+	local leaving_key = leaving_prefix .. tostring(playerId)
+	
+	local playersaving = currentSavingPlayers[leaving_key]
+	if playersaving ~= nil then return end
+	currentSavingPlayers[leaving_key] = playerId
+	
+	local currentplayersettings = getplayersettings(player)
+	
+	local s, r = pcall(function()
+		playerSettings:SetAsync(async_key, currentplayersettings)
+	end)
+	
+	if s then
+		print(player.Name .. "'s settings were successfully saved!")
+	else
+		warn(player.Name .. "'s settings failed to save.")
+	end
+end
+
+codeinserted.OnServerInvoke = codeinsertedhandler
+
+requestplayersettings.OnServerInvoke = getplayersettings
+
+players.PlayerAdded:Connect(playeraddedhandler)
+
+players.PlayerRemoving:Connect(playerlefthandler)
+
+updateplayersettings.OnServerEvent:Connect(setplayersettings)
+
+game:BindToClose(function()
+	for _, player in players:GetPlayers() do 
+		playerlefthandler(player)
+	end
+end)
+
+-- Local script code:
+
+local replicatedstorage = game:GetService("ReplicatedStorage")
+local modules = replicatedstorage:WaitForChild("Modules")
+local settingshandler = modules:WaitForChild("SettingsHandler")
+
+repeat
+	local s, r = pcall(function()
+		return require(settingshandler)
+	end)
+	if s then
+		print([=[ "SettingsHandler" module has been successfully required! ]=])
+	else
+		warn([=[ "SettingsHandler" module has failed to load. Trying again... ]=])
+		warn(tostring(r))
+	end
+	task.wait(0.05)
+until s
