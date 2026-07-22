@@ -677,3 +677,99 @@ repeat
 	end
 	task.wait(0.05)
 until s
+
+-- Included loading screen script: 
+
+--[[---------------------------]]
+--[[        Constants          ]]
+--[[---------------------------]]
+
+-- Do not touch these, otherwise the script might break
+
+local hasallassetsloaded = false
+
+--[[---------------------------]]
+--[[      Configurations       ]]
+--[[---------------------------]]
+
+local endingColor = Color3.fromRGB(93, 93, 93)
+local tweenInfo = TweenInfo.new(1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true, 0)
+
+--[[---------------------------]]
+--[[         Services          ]]
+--[[---------------------------]]
+
+local contentprovider    = game:GetService("ContentProvider")
+local tweenservice       = game:GetService("TweenService")
+local players            = game:GetService("Players")
+local replicatedfirst    = game:GetService("ReplicatedFirst")
+local replicatedstorage  = game:GetService("ReplicatedStorage")
+
+--[[---------------------------]]
+--[[         Variables         ]]
+--[[---------------------------]]
+
+local player             = players.LocalPlayer
+local character          = player.Character or player.CharacterAdded:Wait()
+local playergui          = player:WaitForChild("PlayerGui")
+local bindables          = replicatedstorage:WaitForChild("Bindables")
+local allassetsloaded_b  = bindables:WaitForChild("AllAssetsLoaded")
+local gameassets         = game:GetChildren()
+local hud                = playergui:WaitForChild("HUD")
+local Settings           = hud:WaitForChild("Settings")
+local loadingscreen      = script:WaitForChild("LoadingScreen"):Clone()
+local mainframe          = loadingscreen:WaitForChild("MainFrame")
+local loading            = mainframe:WaitForChild("Loading")
+local loadingbar         = mainframe:WaitForChild("LoadingBar")
+local assetname          = mainframe:WaitForChild("AssetName")
+local loadingprogress    = mainframe:WaitForChild("LoadingProgress")
+local bar                = loadingbar:WaitForChild("Bar")
+
+local backgroundcolorchangingtween = tweenservice:Create(mainframe, tweenInfo, {BackgroundColor3 = endingColor})
+
+--[[---------------------------]]
+--[[        Functions          ]]
+--[[---------------------------]]
+
+local function keepchangingloadingtext()	
+	while not hasallassetsloaded do 
+		loading.MaxVisibleGraphemes = 8
+		task.wait(0.25)
+		loading.MaxVisibleGraphemes = 9
+		task.wait(0.25)
+		loading.MaxVisibleGraphemes = 10
+		task.wait(0.25)
+	end
+	
+	loading.MaxVisibleGraphemes = -1
+	loading.Text = "Loading complete :D"
+end
+
+local function handleloading()
+	replicatedfirst:RemoveDefaultLoadingScreen()
+	
+	loadingscreen.Parent = playergui
+	backgroundcolorchangingtween:Play()
+	task.spawn(keepchangingloadingtext)
+	
+	for i, asset in gameassets do 
+		print(asset.Name, i)
+		contentprovider:PreloadAsync({asset})
+		local progress = i/#gameassets
+		local percentage = math.floor(progress * 100)
+		
+		bar.Size = UDim2.new(progress, 0, 0.75, 0)
+		assetname.Text = "Loading :" .. asset.Name
+		loadingprogress.Text = tostring(percentage) .. "%"
+		task.wait()
+	end
+	
+	hasallassetsloaded = true	
+	
+	task.wait(3)
+	loadingscreen:Destroy()
+	allassetsloaded_b:Fire()
+	Settings.Visible = true
+end
+
+handleloading()
